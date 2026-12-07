@@ -1,0 +1,54 @@
+name: Kittygram CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend_tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:13
+        env:
+          POSTGRES_DB: kittygram
+          POSTGRES_USER: kittygram
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      POSTGRES_DB: kittygram
+      POSTGRES_USER: kittygram
+      POSTGRES_PASSWORD: testpassword
+      DB_HOST: localhost
+      DB_PORT: 5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r backend/requirements.txt
+      - run: python backend/manage.py test
+
+  frontend_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test -- --watchAll=false
+        working-directory: frontend
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [backend_tests, frontend_tests]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kittygram_backend ./backend
+      - run: docker build -t kittygram_frontend ./frontend
+      - run: docker build -t kittygram_gateway ./nginx
