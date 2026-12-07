@@ -69,3 +69,16 @@ jobs:
           docker push tameki/kittygram_backend:latest
           docker push tameki/kittygram_frontend:latest
           docker push tameki/kittygram_gateway:latest
+  deploy:
+      runs-on: self-hosted
+      needs: build
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      steps:
+        - name: Deploy Kittygram
+          run: |
+            cd /home/novoselov/kittygram_final
+            docker compose -f docker-compose.production.yml pull
+            docker compose -f docker-compose.production.yml up -d
+            docker compose -f docker-compose.production.yml exec -T backend python manage.py migrate
+            docker compose -f docker-compose.production.yml exec -T backend python manage.py collectstatic --no-input
+  
